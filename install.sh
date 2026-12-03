@@ -56,7 +56,7 @@ if ! makepkg --syncdeps --install --noconfirm; then
   exit 1
 fi
 install -Dm755 hooks/50-omarchy-ime-theme "$hook"
-"$HOME/.config/omarchy/hooks/theme-set.d/50-omarchy-ime-theme"
+"$HOME/.config/omarchy/hooks/theme-set.d/50-omarchy-ime-theme" || echo 'Skipped initial theme sync (no Omarchy palette found or Fcitx5 theme kept).' >&2
 config_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-ime/config.toml"
 if [[ ! -e "$config_file" ]]; then install -Dm644 config/omarchy-ime.toml "$config_file"; fi
 macro_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-ime/macros.toml"
