@@ -17,7 +17,7 @@ pinyin.workspace = true
 wubi = { path = "../wubi" }
 ime-macros = { path = "../ime-macros" }
 ime-user-data = { path = "../user-data" }
-rusqlite = "0.32"
+rusqlite = "0.43"
 lexicon = { path = "../lexicon" }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"

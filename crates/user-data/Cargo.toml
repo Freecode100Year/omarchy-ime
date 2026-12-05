@@ -6,4 +6,4 @@ license.workspace = true
 
 [dependencies]
 pinyin = { path = "../pinyin" }
-rusqlite = "0.32"
+rusqlite = "0.43"
