@@ -20,13 +20,14 @@ The installer fetches the source tree, installs `git` and `base-devel` if needed
 
 - Omarchy 菜单里的「Input Methods」只列出 Omarchy 自带的引擎（Mozc、Hangul、Pinyin 等），所以 Omarchy 拼音不会出现在那里，这是正常的
 - 加上五笔拼音混输：`omarchy-ime-enable --wubi`
-- 检查：`omarchy-ime-enable --status`（Fcitx5 是否加载了它、是否在输入法列表里）
+- 暂时移出输入法列表：`omarchy-ime-enable --disable`
+- 检查：`omarchy-ime-enable --status`（`omarchy-fcitx5.service` 状态、Fcitx5 是否加载了它、是否在输入法列表里）
 
-The installer runs `omarchy-ime-enable`, which restarts Omarchy's supervised Fcitx5 so it loads the engine and appends “Omarchy 拼音” to the current input group (the same D-Bus calls Omarchy's picker uses). Switch with `Super + I`. Omarchy's own Input Methods menu lists only its built-in catalog, so the engine does not appear there.
+The installer runs `omarchy-ime-enable`, which restarts Omarchy's supervised Fcitx5 (`omarchy-fcitx5.service` via `omarchy-restart-xcompose` when available) so it loads the engine, seeds the CJK SC font fallback if unset, and appends “Omarchy 拼音” to the current input group (the same D-Bus calls Omarchy's picker uses). Switch with `Super + I` (`Super + Shift + I` to cycle back). Omarchy's own Input Methods menu lists only its built-in catalog, so the engine does not appear there.
 
 `fcitx5-gtk`, `fcitx5-qt`, and `fcitx5-configtool` are optional integrations/configuration tools and can be installed with pacman when needed.
 
-On other Hyprland setups, add **Omarchy 拼音** in Fcitx5 configuration (or run `omarchy-ime-enable`), then add the following to `~/.config/hypr/hyprland.conf` and log out/in:
+On Omarchy 4.6+, Hyprland uses Lua configuration (`~/.config/hypr/hyprland.lua`) and `omarchy-fcitx5.service` starts Fcitx5 automatically. On generic non-Omarchy Hyprland setups, add **Omarchy 拼音** in Fcitx5 configuration (or run `omarchy-ime-enable`), then add the following to `~/.config/hypr/hyprland.conf` and log out/in:
 
 ```ini
 exec-once = fcitx5 -d
@@ -34,7 +35,7 @@ exec-once = fcitx5 -d
 
 Fcitx5 provides a Wayland frontend by default. Avoid forcing `GTK_IM_MODULE`/`QT_IM_MODULE` globally for Wayland clients; set them per application only if that client needs an IM module. For Xwayland, add `env = XMODIFIERS,@im=fcitx`.
 
-Press `Super + I` to switch input methods (Omarchy keeps `Ctrl + Space` for the terminal). `theme-sync.py` generates an Fcitx5 Classic UI theme from `~/.config/omarchy/current/theme/colors.toml`; the installer registers it in Omarchy's `theme-set.d` hook. You can run it manually after changing the palette. `./uninstall.sh` removes the Arch package and retains user data; the user hook can be removed at `~/.config/omarchy/hooks/theme-set.d/50-omarchy-ime-theme`.
+Press `Super + I` to switch input methods (Omarchy keeps `Ctrl + Space` for returning to direct input in terminals). `theme-sync.py` generates an Fcitx5 Classic UI theme from `~/.local/state/omarchy/current/theme/colors.toml` (falling back to `~/.config/omarchy/current/theme/colors.toml`), updates both `Theme` and `DarkTheme`, and syncs the font via `omarchy font current`; the installer registers it in Omarchy's `theme-set.d` and `font-set.d` hooks. You can run it manually after changing the palette or font. `./uninstall.sh` removes the Arch package and retains user data; the user hooks can be removed at `~/.config/omarchy/hooks/theme-set.d/50-omarchy-ime-theme` and `~/.config/omarchy/hooks/font-set.d/50-omarchy-ime-font`.
 
 ## Dictionary
 

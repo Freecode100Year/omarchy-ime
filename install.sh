@@ -47,8 +47,12 @@ fi
 
 cd -- "$source_root"
 hook="$HOME/.config/omarchy/hooks/theme-set.d/50-omarchy-ime-theme"
+font_hook="$HOME/.config/omarchy/hooks/font-set.d/50-omarchy-ime-font"
 if [[ -e "$hook" ]] && ! cmp -s hooks/50-omarchy-ime-theme "$hook"; then
   echo "Refusing to overwrite existing hook: $hook" >&2; exit 1
+fi
+if [[ -e "$font_hook" ]] && ! cmp -s hooks/50-omarchy-ime-theme "$font_hook"; then
+  echo "Refusing to overwrite existing hook: $font_hook" >&2; exit 1
 fi
 if ! makepkg --syncdeps --install --noconfirm; then
   echo 'Omarchy IME build or package installation failed. Review the pacman/build error above. If pacman reports a slow mirror, update /etc/pacman.d/mirrorlist to use a current HTTPS mirror, run sudo pacman -Syu, then rerun this installer.' >&2
@@ -56,7 +60,8 @@ if ! makepkg --syncdeps --install --noconfirm; then
   exit 1
 fi
 install -Dm755 hooks/50-omarchy-ime-theme "$hook"
-"$HOME/.config/omarchy/hooks/theme-set.d/50-omarchy-ime-theme" || echo 'Skipped initial theme sync (no Omarchy palette found or Fcitx5 theme kept).' >&2
+install -Dm755 hooks/50-omarchy-ime-theme "$font_hook"
+"$hook" || echo 'Skipped initial theme sync (no Omarchy palette found or Fcitx5 theme kept).' >&2
 config_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-ime/config.toml"
 if [[ ! -e "$config_file" ]]; then install -Dm644 config/omarchy-ime.toml "$config_file"; fi
 macro_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-ime/macros.toml"

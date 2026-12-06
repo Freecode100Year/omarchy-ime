@@ -17,6 +17,30 @@ def replace_setting(text, key, value):
         lines.append(f"{key}={value}")
     return "\n".join(lines) + ("\n" if lines else "")
 
+def reload_classicui():
+    try:
+        res = subprocess.run(
+            [
+                "busctl", "--user", "--auto-start=no", "call",
+                "org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1",
+                "ReloadAddonConfig", "s", "classicui",
+            ],
+            check=False, timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if res.returncode == 0:
+            return
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        running = subprocess.run(
+            ["pgrep", "-u", str(os.getuid()), "-x", "fcitx5"],
+            check=False, timeout=2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode == 0
+        if running:
+            subprocess.run(["fcitx5-remote", "-r"], check=False, timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
 def restore():
     current = config.read_text(encoding="utf-8") if config.exists() else ""
     if not state_file.exists():
@@ -25,7 +49,7 @@ def restore():
     saved = json.loads(state_file.read_text(encoding="utf-8"))
     previous = saved.get("previous", saved)
     config.parent.mkdir(parents=True, exist_ok=True)
-    for key in ("Theme", "Font"):
+    for key in ("Theme", "DarkTheme", "Font"):
         managed = saved.get("managed", {}).get(key)
         active = next((line.split("=", 1)[1] for line in current.splitlines() if line.startswith(key + "=")), None)
         if managed is not None and active == managed:
@@ -35,10 +59,7 @@ def restore():
     if marker.is_file():
         shutil.rmtree(theme_dir)
     state_file.unlink()
-    try:
-        subprocess.run(["fcitx5-remote", "-r"], check=False, timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    reload_classicui()
     print("omarchy-ime: restored previous Fcitx5 theme setting")
 
 if "--restore" in sys.argv[1:]:
@@ -46,9 +67,13 @@ if "--restore" in sys.argv[1:]:
     raise SystemExit(0)
 
 state_home = Path(os.environ.get("XDG_STATE_HOME", home / ".local/state"))
-source = Path(os.environ.get("OMARCHY_THEME_DIR", home / ".config/omarchy/current/theme"))
-if not (source / "colors.toml").is_file():
+env_source = os.environ.get("OMARCHY_THEME_DIR")
+if env_source:
+    source = Path(env_source)
+else:
     source = state_home / "omarchy/current/theme"
+    if not (source / "colors.toml").is_file():
+        source = config_home / "omarchy/current/theme"
 palette_path = source / "colors.toml"
 if not palette_path.is_file():
     print(f"omarchy-ime: no Omarchy palette at {palette_path}", file=sys.stderr)
@@ -74,14 +99,22 @@ if theme_dir.exists() and not (theme_dir / ".omarchy-ime-owned").is_file():
     raise SystemExit(1)
 theme_dir.mkdir(parents=True, exist_ok=True)
 (theme_dir / ".omarchy-ime-owned").write_text("omarchy-ime\n", encoding="utf-8")
+packaged_theme = Path(os.environ.get("OMARCHY_FCITX5_PACKAGED_THEME", "/usr/share/fcitx5/themes/default"))
+if packaged_theme.is_dir():
+    for glyph in packaged_theme.glob("*.svg"):
+        target = theme_dir / glyph.name
+        if target.is_symlink() or target.exists():
+            target.unlink()
+        target.symlink_to(glyph)
 (theme_dir / "panel.svg").write_text(
     f'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80"><rect x="1" y="1" width="318" height="78" rx="{radius}" fill="{background}" stroke="{muted}" stroke-width="2"/></svg>\n', encoding="utf-8")
-(theme_dir / "theme.conf").write_text(f'''[Metadata]\nName=Omarchy Sync\nVersion=1\nDescription=Generated from the active Omarchy palette\n\n[InputPanel]\nNormalColor={foreground}\nHighlightColor={foreground}\nHighlightCandidateColor={background}\nHighlightBackgroundColor={selection}\nSpacing=4\n[InputPanel/Background]\nImage=panel.svg\nBorderWidth=0\n[InputPanel/Background/Margin]\nLeft=8\nRight=8\nTop=8\nBottom=8\n[InputPanel/ContentMargin]\nLeft=4\nRight=4\nTop=4\nBottom=4\n[InputPanel/Highlight]\nColor={selection}\n[InputPanel/Highlight/Margin]\nLeft=4\nRight=4\nTop=2\nBottom=2\n[InputPanel/TextMargin]\nLeft=4\nRight=4\nTop=2\nBottom=2\n''', encoding="utf-8")
+(theme_dir / "theme.conf").write_text(f'''[Metadata]\nName=Omarchy Sync\nVersion=1\nDescription=Generated from the active Omarchy palette\nScaleWithDPI=True\n\n[InputPanel]\nNormalColor={foreground}\nHighlightColor={foreground}\nHighlightCandidateColor={background}\nHighlightBackgroundColor={selection}\nSpacing=4\n[InputPanel/Background]\nImage=panel.svg\nBorderWidth=0\n[InputPanel/Background/Margin]\nLeft=8\nRight=8\nTop=8\nBottom=8\n[InputPanel/ContentMargin]\nLeft=4\nRight=4\nTop=4\nBottom=4\n[InputPanel/Highlight]\nColor={selection}\n[InputPanel/Highlight/Margin]\nLeft=4\nRight=4\nTop=2\nBottom=2\n[InputPanel/TextMargin]\nLeft=4\nRight=4\nTop=2\nBottom=2\n[InputPanel/PrevPage]\nImage=prev.svg\n[InputPanel/NextPage]\nImage=next.svg\n''', encoding="utf-8")
 
 current = config.read_text(encoding="utf-8") if config.exists() else ""
-previous = {key: next((line.split("=", 1)[1] for line in current.splitlines() if line.startswith(key + "=")), None) for key in ("Theme", "Font")}
+previous = {key: next((line.split("=", 1)[1] for line in current.splitlines() if line.startswith(key + "=")), None) for key in ("Theme", "DarkTheme", "Font")}
 current = replace_setting(current, "Theme", "omarchy-sync")
-managed = {"Theme": "omarchy-sync"}
+current = replace_setting(current, "DarkTheme", "omarchy-sync")
+managed = {"Theme": "omarchy-sync", "DarkTheme": "omarchy-sync"}
 try:
     font = subprocess.run(["omarchy", "font", "current"], check=True, capture_output=True, text=True, timeout=3).stdout.strip()
 except (OSError, subprocess.SubprocessError):
@@ -101,8 +134,5 @@ else:
 state_file.write_text(json.dumps(saved), encoding="utf-8")
 config.parent.mkdir(parents=True, exist_ok=True)
 config.write_text(current, encoding="utf-8")
-try:
-    subprocess.run(["fcitx5-remote", "-r"], check=False, timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-except (OSError, subprocess.SubprocessError):
-    pass
+reload_classicui()
 print(f"omarchy-ime: synchronized Fcitx5 theme from {palette_path}")
